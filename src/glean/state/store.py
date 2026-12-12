@@ -21,7 +21,9 @@ from glean.state.embedding_bytes import cosine_similarity, unpack_embedding
 
 
 def item_hash(item: Item) -> str:
-    if item.canonical_url:
+    if item.source_id:
+        seed = item.source_id
+    elif item.canonical_url:
         seed = item.canonical_url
     else:
         seed = f"{item.title}\n{item.body[:512]}"
@@ -136,12 +138,19 @@ class StateStore:
         if not items:
             return []
         hashes = {item_hash(i): i for i in items}
-        placeholders = ",".join("?" * len(hashes))
+        # Older rows only have the URL hash. Keep matching unchanged links on upgrade.
+        legacy = {
+            key: hashlib.sha256(item.canonical_url.encode()).hexdigest()
+            for key, item in hashes.items()
+            if item.source_id and item.canonical_url
+        }
+        candidates = set(hashes).union(legacy.values())
+        placeholders = ",".join("?" * len(candidates))
         # `placeholders` is built from a count of items, never from user input.
         query = f"SELECT item_hash FROM seen_items WHERE feed = ? AND item_hash IN ({placeholders})"  # noqa: S608 # nosec
-        async with self.db.execute(query, (feed, *hashes.keys())) as cur:
+        async with self.db.execute(query, (feed, *candidates)) as cur:
             seen = {row[0] async for row in cur}
-        return [i for h, i in hashes.items() if h not in seen]
+        return [i for h, i in hashes.items() if h not in seen and legacy.get(h) not in seen]
 
     async def mark_seen(
         self,
