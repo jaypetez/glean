@@ -18,7 +18,7 @@ from glean.exceptions import (
     StateError,
 )
 
-__version__ = "1.4.16"
+__version__ = "1.4.17"
 
 __all__: list[str] = [
     "__version__",

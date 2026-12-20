@@ -1163,7 +1163,7 @@
   "info": {
     "description": "Self-hosted content aggregation daemon \u2014 REST API",
     "title": "glean",
-    "version": "1.4.16"
+    "version": "1.4.17"
   },
   "openapi": "3.1.0",
   "paths": {
