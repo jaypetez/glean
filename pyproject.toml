@@ -19,7 +19,7 @@ classifiers = [
 ]
 dependencies = [
     "python-telegram-bot>=22.8",
-    "ollama>=0.6.3",
+    "ollama>=0.6.5",
     "anthropic>=2.11.0",
     "openai>=3.57.0",
     "feedparser>=6.0.14",
