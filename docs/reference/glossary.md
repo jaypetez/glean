@@ -25,7 +25,7 @@ The supported first-run behaviors: `skip-and-mark` (default), `send-last-N`, and
 
 ## Canonical URL
 
-The stable per-item URL stored on `Item.canonical_url`. It is the preferred dedup key and should identify the same piece of content across runs.
+The stable per-item URL stored on `Item.canonical_url`. It is the fallback when a source provides no stable ID and should identify the same piece of content across runs.
 
 ## CODEOWNERS
 
@@ -37,7 +37,7 @@ The failure counter stored in `feed_runs.consecutive_failures`. It increments on
 
 ## Dedup
 
-The process that drops items already seen for the same feed. glean hashes `canonical_url`, or `title + body[:512]` if the URL is empty, and stores that identity in `seen_items`.
+The process that drops items already seen for the same feed. glean hashes the source feed and entry ID for RSS or Atom when available. Otherwise it hashes `canonical_url`, or `title + body[:512]` if the URL is empty, and stores that identity in `seen_items`.
 
 ## Defaults
 

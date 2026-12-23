@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import re
 from datetime import UTC, datetime
 from typing import Any, ClassVar
@@ -55,7 +56,10 @@ class RSSSource:
             await ctx.state.set_etag(self.url, new_etag, new_lm)
 
         items: list[Item] = []
+        # Scope publisher IDs to this source without exposing the feed URL in Item.
+        scope = hashlib.sha256(self.url.encode()).hexdigest()
         for entry in parsed.entries:
+            guid = (entry.get("id") or "").strip()
             url = (entry.get("link") or "").strip()
             title = (entry.get("title") or "").strip()
             if not url and not title:
@@ -81,6 +85,7 @@ class RSSSource:
             items.append(
                 Item(
                     canonical_url=url,
+                    source_id=f"rss:{scope}:{guid}" if guid else None,
                     title=title,
                     body=_strip_html(body),
                     summary=_strip_html(summary) if summary else None,

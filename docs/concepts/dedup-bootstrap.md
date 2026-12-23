@@ -15,11 +15,14 @@ See also: [Semantic dedup](./semantic-dedup.md), which suppresses near-duplicate
 
 This is the most common surprise in glean: **the default first run may send nothing on purpose**. That is not a broken Telegram bot, not a bad RSS URL, and not necessarily an LLM failure. It is bootstrap protection.
 
-Dedup starts with an identity. For each item, glean computes a SHA-256 hash of `canonical_url`. If `canonical_url` is empty, it hashes `title + body[:512]` instead. The hash is stored in SQLite's `seen_items` table with feed name and send status. The `sent=1` marker means the item has been treated as delivered for that feed's history, even if the delivery was a bootstrap mark rather than a visible message.
+Dedup starts with an identity. For RSS and Atom, glean uses the entry GUID or ID together with the source feed URL. A changed tracking link therefore does not resend the entry. Without an ID, or for other sources, glean computes a SHA-256 hash of `canonical_url`. If `canonical_url` is empty, it hashes `title + body[:512]` instead. The hash is stored in SQLite's `seen_items` table with feed name and send status. The `sent=1` marker means the item has been treated as delivered for that feed's history, even if the delivery was a bootstrap mark rather than a visible message.
 
 ```mermaid
 flowchart TD
-    Item[Fetched item] --> Key{canonical_url?}
+    Item[Fetched item] --> Id{RSS or Atom ID?}
+    Id -->|yes| Stable[Hash source and entry ID]
+    Stable --> Seen
+    Id -->|no| Key{canonical_url?}
     Key -->|yes| UrlHash[sha256(canonical_url)]
     Key -->|no| BodyHash[sha256(title + body[:512])]
     UrlHash --> Seen[(seen_items)]

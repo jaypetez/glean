@@ -34,6 +34,8 @@ class Item:
     # Structured-extraction output from apply_skill stage.
     # Maps a skill's output_schema field names to their extracted values.
     structured: dict[str, Any] = field(default_factory=dict)
+    # Stable identity supplied by a source whose links can change between fetches.
+    source_id: str | None = None
 
 
 @dataclass(slots=True)

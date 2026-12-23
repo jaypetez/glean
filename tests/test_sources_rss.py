@@ -202,3 +202,41 @@ async def test_rss_rejects_malicious_url():
 async def test_strip_html_handles_empty_values():
     assert _strip_html(None) == ""
     assert _strip_html("<p>Hello&nbsp; <b>world</b></p>") == "Hello&nbsp; world"
+
+
+@respx.mock
+async def test_rss_guid_survives_link_changes(fetch_context):
+    from glean.state.store import item_hash
+
+    feed = _RSS_FEED.replace("<item>", '<item><guid isPermaLink="false">article:42</guid>')
+    src = RSSSource(url="https://example.com/rss")
+    route = respx.get(src.url)
+    route.mock(return_value=httpx.Response(200, content=feed))
+    (first,) = await src.fetch(fetch_context)
+    await fetch_context.state.mark_seen("test", [first], sent=True)
+
+    updated = feed.replace("/r1", "/r1?ff=123")
+    route.mock(return_value=httpx.Response(200, content=updated))
+    (second,) = await src.fetch(fetch_context)
+    assert second.canonical_url == "https://example.com/r1?ff=123"
+    assert item_hash(first) == item_hash(second)
+    assert await fetch_context.state.filter_new("test", [second]) == []
+
+    other = RSSSource(url="https://example.com/other")
+    respx.get(other.url).mock(return_value=httpx.Response(200, content=feed.replace("/r1", "/r2")))
+    (unrelated,) = await other.fetch(fetch_context)
+    assert await fetch_context.state.filter_new("test", [unrelated]) == [unrelated]
+
+
+@pytest.mark.parametrize("guid", ["", "<guid>article:42</guid>"])
+@respx.mock
+async def test_rss_keeps_url_history_on_upgrade(fetch_context, guid):
+    from glean.sources.base import Item
+
+    src = RSSSource(url="https://example.com/rss")
+    feed = _RSS_FEED.replace("<item>", f"<item>{guid}")
+    respx.get(src.url).mock(return_value=httpx.Response(200, content=feed))
+    items = await src.fetch(fetch_context)
+    previous = Item(canonical_url="https://example.com/r1", title="Earlier title")
+    await fetch_context.state.mark_seen("test", [previous], sent=True)
+    assert await fetch_context.state.filter_new("test", items) == []
